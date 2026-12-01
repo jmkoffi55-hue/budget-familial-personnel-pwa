@@ -155,6 +155,7 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
     <button type="button" class="tile" data-go="bud"><span class="ic">📊</span><strong>Budget</strong><span class="s" id="tBud"></span></button>
     <button type="button" class="tile" data-go="dep"><span class="ic">📝</span><strong>Dépenses</strong><span class="s" id="tDep"></span></button>
     <button type="button" class="tile" data-go="dons"><span class="ic">🙏</span><strong>Dons à Dieu</strong><span class="s" id="tDons"></span></button>
+    <button type="button" class="tile" data-go="bm"><span class="ic">🧾</span><strong>Bilan du mois</strong><span class="s">Détaillé, en PDF</span></button>
     <button type="button" class="tile" data-go="bilan"><span class="ic">📅</span><strong>Bilan annuel</strong><span class="s" id="tBilan"></span></button>
     <button type="button" class="tile" data-go="reg"><span class="ic">⚙️</span><strong>Réglages</strong><span class="s">Pourcentages, dons, sauvegarde</span></button>
   </div>
@@ -188,6 +189,8 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
     </div>
   </div>
   <div class="card" id="bdRows"></div>
+  <button type="button" class="btn-gold block no-print" id="openTr" style="margin-bottom:12px">⇄ Réaffecter un solde vers un autre poste</button>
+  <details class="fold"><summary><div class="row"><strong id="trTitle">Réaffectations du mois</strong></div></summary><div class="body" id="trRows"></div></details>
   <div class="pdf-bar no-print"><button type="button" class="btn-pdf" data-pdf="budget">📄 PDF</button><button type="button" class="btn-pdf" onclick="window.print()">🖨️ Imprimer</button><button type="button" class="btn-pdf" data-share="budget">📤 Partager</button></div>
 </section>
 
@@ -221,6 +224,13 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
   <div id="dnBlocks"></div>
   <details class="fold" id="giftFold"><summary><div class="row"><strong id="giftTitle">Versements du mois</strong></div></summary><div class="body"><div class="scroll"><table><thead><tr><th>Date</th><th>Rubrique</th><th style="text-align:right">Montant</th><th></th></tr></thead><tbody id="giftRows"></tbody></table></div></div></details>
   <div class="pdf-bar no-print"><button type="button" class="btn-pdf" data-pdf="dons">📄 PDF</button><button type="button" class="btn-pdf" onclick="window.print()">🖨️ Imprimer</button></div>
+</section>
+
+<!-- ===== BILAN DU MOIS ===== -->
+<section id="s-bm" hidden>
+  <p class="note no-print" style="margin:0 0 10px">Bilan détaillé du mois, généré automatiquement à partir de vos revenus, du budget, des dépenses, des dons et des réaffectations.</p>
+  <iframe id="bmFrame" title="Bilan détaillé du mois" style="width:100%;border:0;border-radius:12px;background:#fff;min-height:420px"></iframe>
+  <div class="pdf-bar no-print"><button type="button" class="btn-pdf" data-pdf="bilanmois">📄 PDF / Imprimer</button><button type="button" class="btn-pdf" data-share="bilanmois">📤 Partager</button></div>
 </section>
 
 <!-- ===== BILAN ===== -->
@@ -319,12 +329,25 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
   </div>
   <div class="field"><label for="depDesc">Description (optionnel)</label><input id="depDesc" class="inp" placeholder="Ex : carburant, pain…"></div>
   <div class="field"><label for="depAmt">Montant (FCFA)</label><div class="row2"><input type="number" id="depAmt" class="inp" min="0" inputmode="numeric"><button type="button" class="btn-ic" onclick="ouvrirCalc('depAmt')">🧮</button></div></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:0 0 10px;letter-spacing:0;font-weight:400"><input type="checkbox" id="depExc"> Dépense exceptionnelle (dette, amende, soins, imprévu…)</label>
   <div style="border-top:1px solid var(--line);padding-top:8px">
     <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gold2)"><span id="pvLabel"></span><span id="pvVals"></span></div>
     <div class="bar-wrap"><div class="bar" id="pvBar" style="width:0"></div></div>
     <p class="note bad" id="pvWarn" hidden></p>
   </div>
   <div class="actions"><button type="button" class="btn-gold" id="depOk">Enregistrer</button><button type="button" class="btn-outline" data-close>Annuler</button></div>
+</dialog>
+
+<dialog id="dlgTr">
+  <h3>Réaffecter un solde</h3>
+  <p class="note" style="margin:0 0 12px">Déplacez le solde disponible d'un poste vers un autre. Les dépenses déjà saisies ne changent pas : seul le montant prévu des deux postes est modifié, pour ce mois.</p>
+  <div class="field"><label for="trFrom">Poste source (solde disponible)</label><select id="trFrom" class="inp"></select></div>
+  <div class="field"><label for="trTo">Poste destinataire</label><select id="trTo" class="inp"></select></div>
+  <div class="field"><label for="trAmt">Montant (FCFA)</label><div class="row2"><input id="trAmt" class="inp" type="number" min="0" inputmode="numeric"><button type="button" class="btn-ic" onclick="ouvrirCalc('trAmt')">🧮</button><button type="button" class="btn-outline btn-sm" id="trMax">Max</button></div></div>
+  <div class="field"><label for="trNote">Motif (facultatif)</label><input id="trNote" class="inp" placeholder="Ex : couvrir le transport"></div>
+  <p class="note" id="trPrev"></p>
+  <p class="note bad" id="trWarn" hidden></p>
+  <div class="actions"><button type="button" class="btn-gold" id="trOk">Réaffecter</button><button type="button" class="btn-outline" data-close>Annuler</button></div>
 </dialog>
 
 <dialog id="dlgGive">
@@ -366,8 +389,8 @@ const REVENUS_DEF=[
 const DEF_OFFERS=["FN","Offrandes","FMI","FMN","IMEG","FG","QG Attiékoi","Hope Clinique","RTVC","Jeunesse","Évangélisation","Traités","CRPPF","Miséricorde Assemblée","Miséricorde Zone","Temple","Convention"];
 const DEF_GALS=["Galates 6:6 – Faiseur de disciples de l'épouse","Galates 6:6 – Faiseur de disciples de l'époux","Galates 6:6 – Dirigeant de zone","Galates 6:6 – Ministère pastoral"];
 const CAT={tithe:"Dîme",offer:"Autres offrandes",gal:"Galates 6:6"};
-const TITLES={home:"Budget Familial",rev:"Revenus",bud:"Budget du mois",dep:"Dépenses",dons:"Dons à Dieu",bilan:"Bilan annuel",reg:"Réglages"};
-const SCREENS=Object.keys(TITLES),MONTH_SCREENS=["home","rev","bud","dep","dons"];
+const TITLES={home:"Budget Familial",rev:"Revenus",bud:"Budget du mois",bm:"Bilan du mois",dep:"Dépenses",dons:"Dons à Dieu",bilan:"Bilan annuel",reg:"Réglages"};
+const SCREENS=Object.keys(TITLES),MONTH_SCREENS=["home","rev","bud","dep","dons","bm"];
 
 /* ============ OUTILS ============ */
 const $=id=>document.getElementById(id);
@@ -395,6 +418,7 @@ const defCfg=()=>({titheRate:10,split:60,step:5,offers:DEF_OFFERS.map(n=>({n,f:n
 let postes=store.get("koffi_postes",clone(POSTES_DEF));
 let revenus=store.get("koffi_revenus",{}),depenses=store.get("koffi_depenses",{});
 let cfg=store.get("koffi_dons_cfg",null),gifts=store.get("koffi_dons",null);
+let transferts=store.get("koffi_transferts",{});
 /* reprise des données de l'ancienne application « dons » */
 if(!cfg){const o=store.get("gda_state_v2",null);cfg=defCfg();if(o){["titheRate","split","step","offerReserve","galReserve"].forEach(k=>{if(o[k]!=null)cfg[k]=o[k]});cfg.offers=toItems(o.offers);cfg.gals=toItems(o.gals)}}
 if(!gifts)gifts=store.get("gda_gifts",[]);
@@ -404,7 +428,7 @@ if(!store.get("koffi_mig1",false)){
 }
 POSTES_DEF.forEach(p=>{if(!postes.some(x=>x.id===p.id))postes.push(clone(p))});
 cfg.offers=toItems(cfg.offers);cfg.gals=toItems(cfg.gals);
-function persist(){if(profile)store.set("koffi_profile",profile);store.set("koffi_postes",postes);store.set("koffi_revenus",revenus);store.set("koffi_depenses",depenses);store.set("koffi_dons_cfg",cfg);store.set("koffi_dons",gifts)}
+function persist(){if(profile)store.set("koffi_profile",profile);store.set("koffi_postes",postes);store.set("koffi_revenus",revenus);store.set("koffi_depenses",depenses);store.set("koffi_dons_cfg",cfg);store.set("koffi_dons",gifts);store.set("koffi_transferts",transferts)}
 /* ============ PROFIL (couple ou personne seule) ============ */
 let profile=store.get("koffi_profile",null);
 if(!profile&&(Object.keys(revenus).length||Object.keys(depenses).length||gifts.length))profile={type:"couple",nom:"Koffi",p1:"Homme",p2:"Femme"};
@@ -464,7 +488,12 @@ function planDons(ym){
   const bal=total-tithe,offer=Math.floor(bal*Math.min(100,nz(cfg.split))/100/step)*step,gal=bal-offer;
   return{inc,tithe,share,total,offer,gal,step,om:distribute(offer,cfg.offers,cfg.offerReserve,step),gm:distribute(gal,cfg.gals,cfg.galReserve,step)};
 }
-function postePrevu(ym,pid){return pid===DONS?planDons(ym).total:Math.round(poste(pid).pct/100*totalRev(ym))}
+/* Réaffectations : un montant déplacé d'un poste (from) vers un autre (to) pour un mois donné */
+const trList=ym=>transferts[ym]||[];
+const trNet=(ym,pid)=>sum(trList(ym).map(t=>(t.to===pid?t.montant:0)-(t.from===pid?t.montant:0)));
+function postePrevuBase(ym,pid){return pid===DONS?planDons(ym).total:Math.round(poste(pid).pct/100*totalRev(ym))}
+function postePrevu(ym,pid){return postePrevuBase(ym,pid)+trNet(ym,pid)}
+const dispo=(ym,pid)=>Math.max(0,postePrevu(ym,pid)-(reel(ym)[pid]||0));
 const totalPrev=ym=>sum(vp().map(p=>postePrevu(ym,p.id)));
 function statut(prev,r){
   if(r===0)return{label:"En attente",cls:"pend"};
@@ -543,8 +572,8 @@ function renderBud(){
   $("bdReel").textContent=fmt(tr);$("bdReel").style.color=tr>prev?"var(--red)":"var(--green)";
   $("bdSol").textContent=fmt(inc-tr);$("bdSol").style.color=inc-tr<0?"var(--red)":"var(--green)";
   $("bdRows").innerHTML=vp().map(p=>{
-    const pv=postePrevu(month,p.id),r=rl[p.id]||0,st=statut(pv,r),w=pv>0?Math.min(100,r/pv*100):0,isD=p.id===DONS;
-    return `<div class="trow" ${isD?'data-go="dons" style="cursor:pointer"':""}><div class="tinfo"><strong>${esc(p.label)}${isD?" ›":""}</strong><span class="note">${p.pct} % · <span class="${st.cls}">${st.label}</span> · écart ${pv-r>=0?"+":""}${fm(pv-r)}</span><div class="bar-wrap"><div class="bar" style="width:${w}%;background:${colOf(r,pv)}"></div></div></div><div class="rt"><b style="font-size:13px">${fm(r)}</b><div class="note" style="margin:0">/ ${fm(pv)}</div></div></div>`;
+    const pv=postePrevu(month,p.id),r=rl[p.id]||0,st=statut(pv,r),w=pv>0?Math.min(100,r/pv*100):0,isD=p.id===DONS,net=trNet(month,p.id),dv=dispo(month,p.id);
+    return `<div class="trow" ${isD?'data-go="dons" style="cursor:pointer"':""}><div class="tinfo"><strong>${esc(p.label)}${isD?" ›":""}</strong><span class="note">${p.pct} % · <span class="${st.cls}">${st.label}</span> · écart ${pv-r>=0?"+":""}${fm(pv-r)}</span>${net?`<span class="note" style="color:var(--gold2);display:block">⇄ ${net>0?"+":"-"}${fm(Math.abs(net))} ${net>0?"reçu":"cédé"} par réaffectation</span>`:""}<div class="bar-wrap"><div class="bar" style="width:${w}%;background:${colOf(r,pv)}"></div></div></div><div class="rt"><b style="font-size:13px">${fm(r)}</b><div class="note" style="margin:0">/ ${fm(pv)}</div></div>${!isD&&dv>0?`<button type="button" class="btn-ic no-print" data-tr-from="${p.id}" aria-label="Réaffecter le solde disponible" title="Réaffecter ${esc(fm(dv))}">⇄</button>`:""}</div>`;
   }).join("")+`<div class="trow"><div class="tinfo"><strong style="color:var(--gold)">TOTAUX · ${tp.toFixed(1)} %</strong></div><div class="rt"><b style="color:var(--gold)">${fm(tr)} / ${fm(prev)}</b></div></div>`;
 }
 
@@ -563,7 +592,7 @@ function renderDep(){
   lst.sort((a,b)=>b.date.localeCompare(a.date));
   $("filtTot").textContent=`Total : ${fmt(sum(lst.map(d=>d.montant)))}${depFilter==="tous"||depFilter!=="2"?"":" (hors versements de dons)"}`;
   const grp={};lst.forEach(d=>(grp[d.date]=grp[d.date]||[]).push(d));
-  $("depList").innerHTML=Object.keys(grp).length?Object.entries(grp).map(([date,es])=>`<div class="daybox"><div class="dayhd"><span>📅 ${dateFR(date)}</span><span>${fm(sum(es.map(d=>d.montant)))}</span></div>${es.map(d=>`<div class="dep"><div class="tinfo"><strong>${esc(d.description&&d.description!=="—"?d.description:"—")}</strong><span class="note">${esc(poste(d.posteId)?.label||"—")}</span></div><b style="font-size:13px;white-space:nowrap">${fm(d.montant)}</b><button type="button" class="btn-ic no-print" data-edit-dep="${d.id}" aria-label="Modifier">✎</button><button type="button" class="btn-del no-print" data-del-dep="${d.id}" aria-label="Supprimer">×</button></div>`).join("")}</div>`).join(""):'<p class="note" style="text-align:center;padding:16px">Aucune dépense à afficher.</p>';
+  $("depList").innerHTML=Object.keys(grp).length?Object.entries(grp).map(([date,es])=>`<div class="daybox"><div class="dayhd"><span>📅 ${dateFR(date)}</span><span>${fm(sum(es.map(d=>d.montant)))}</span></div>${es.map(d=>`<div class="dep"><div class="tinfo"><strong>${esc(d.description&&d.description!=="—"?d.description:"—")}</strong><span class="note">${esc(poste(d.posteId)?.label||"—")}${d.exc?' · <span class="warn">★ exceptionnelle</span>':""}</span></div><b style="font-size:13px;white-space:nowrap">${fm(d.montant)}</b><button type="button" class="btn-ic no-print" data-edit-dep="${d.id}" aria-label="Modifier">✎</button><button type="button" class="btn-del no-print" data-del-dep="${d.id}" aria-label="Supprimer">×</button></div>`).join("")}</div>`).join(""):'<p class="note" style="text-align:center;padding:16px">Aucune dépense à afficher.</p>';
 }
 $("s-dep").addEventListener("click",e=>{
   const f=e.target.closest("[data-filt]");if(f){depFilter=depFilter===f.dataset.filt?"tous":f.dataset.filt;renderDep();return}
@@ -580,7 +609,7 @@ function openDep(id){
   $("depTitle").textContent=d?"Modifier la dépense":"Nouvelle dépense";
   $("depPoste").innerHTML=vp().filter(p=>p.id!==DONS||(d&&d.posteId===DONS)).map(p=>`<option value="${p.id}">${esc(p.label)}</option>`).join("");
   $("depDate").value=d?d.date:defDate();$("depPoste").value=d?d.posteId:(postes.find(p=>p.id!==DONS)||{}).id;
-  $("depDesc").value=d&&d.description!=="—"?d.description:"";$("depAmt").value=d?d.montant:"";
+  $("depDesc").value=d&&d.description!=="—"?d.description:"";$("depAmt").value=d?d.montant:"";$("depExc").checked=!!(d&&d.exc);
   updatePreview();$("dlgDep").showModal();if(!d)setTimeout(()=>$("depAmt").focus(),50);
 }
 function updatePreview(){
@@ -593,7 +622,7 @@ function updatePreview(){
 $("openDep").onclick=()=>openDep(null);
 $("depOk").onclick=()=>{
   const amt=Math.round(nz($("depAmt").value));if(!amt){toast("Saisissez un montant.");return}
-  const date=$("depDate").value||defDate(),rec={id:depEditId||uid(),date,posteId:+$("depPoste").value,description:$("depDesc").value.trim()||"—",montant:amt};
+  const date=$("depDate").value||defDate(),rec={id:depEditId||uid(),date,posteId:+$("depPoste").value,description:$("depDesc").value.trim()||"—",montant:amt,exc:$("depExc").checked};
   if(depEditId){for(const k in depenses)depenses[k]=depenses[k].filter(d=>d.id!==depEditId)}
   (depenses[date.slice(0,7)]=depenses[date.slice(0,7)]||[]).push(rec);
   persist();$("dlgDep").close();month=date.slice(0,7);renderAll();toast(depEditId?"Dépense modifiée.":"Dépense ajoutée.");
@@ -718,7 +747,7 @@ $("addOffer").onclick=()=>addName("offer");$("addGal").onclick=()=>addName("gal"
 ["newOffer","newGal"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")addName(id==="newOffer"?"offer":"gal")}));
 $("resetPct").onclick=()=>{if(confirm("Remettre tous les pourcentages d'origine ?")){postes.forEach(p=>{p.pct=POSTES_DEF.find(d=>d.id===p.id)?.pct??p.pct;delete p.saved});postes.forEach(p=>{if(p.id===8)p.hidden=false});applyProfile();persist();renderReg()}};
 $("resetDons").onclick=()=>{if(confirm("Réinitialiser les taux et les rubriques de dons ? Les versements sont conservés.")){cfg=defCfg();persist();renderReg()}};
-$("bkSave").onclick=()=>{download(`sauvegarde-budget-${today()}.json`,JSON.stringify({app:"koffi",v:5,date:today(),postes,revenus,depenses,cfg,gifts,profile}),"application/json");toast("Sauvegarde téléchargée.")};
+$("bkSave").onclick=()=>{download(`sauvegarde-budget-${today()}.json`,JSON.stringify({app:"koffi",v:6,date:today(),postes,revenus,depenses,cfg,gifts,profile,transferts}),"application/json");toast("Sauvegarde téléchargée.")};
 $("bkLoad").onclick=()=>$("bkFile").click();
 $("bkFile").onchange=e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
@@ -728,7 +757,7 @@ $("bkFile").onchange=e=>{
       if(!confirm("Remplacer toutes les données actuelles par cette sauvegarde ?"))return;
       postes=Array.isArray(d.postes)?d.postes:clone(POSTES_DEF);revenus=d.revenus||{};depenses=d.depenses||{};
       cfg=Object.assign(defCfg(),d.cfg||{});cfg.offers=toItems(cfg.offers);cfg.gals=toItems(cfg.gals);gifts=Array.isArray(d.gifts)?d.gifts:[];
-      if(d.profile)profile=d.profile;normRevenus();applyProfile();
+      if(d.profile)profile=d.profile;transferts=d.transferts||{};normRevenus();applyProfile();
       persist();route();toast("Sauvegarde restaurée.");
     }catch(err){toast("Fichier de sauvegarde invalide.")}
     e.target.value="";
@@ -768,20 +797,184 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Enter"||e.key==="=")calcEgal();else if(["+","-","*","/"].includes(e.key))calcOp(e.key);
 });
 
+/* ============ RÉAFFECTATIONS ENTRE POSTES ============ */
+/* Le poste « Dons à Dieu » est exclu : son montant découle de la dîme et des rubriques de dons. */
+const trOKp=p=>p.id!==DONS;
+function openTr(fromId){
+  const ym=month,src=vp().filter(p=>trOKp(p)&&dispo(ym,p.id)>0);
+  if(!src.length){toast("Aucun poste n'a de solde disponible ce mois-ci.");return}
+  $("trFrom").innerHTML=src.map(p=>`<option value="${p.id}">${esc(p.label)} — dispo ${fm(dispo(ym,p.id))}</option>`).join("");
+  if(fromId&&src.some(p=>p.id===fromId))$("trFrom").value=fromId;
+  $("trNote").value="";fillTrTo();$("dlgTr").showModal();
+}
+function fillTrTo(){
+  const ym=month,rl=reel(ym),from=+$("trFrom").value;
+  const dst=vp().filter(p=>trOKp(p)&&p.id!==from).map(p=>({p,def:Math.max(0,(rl[p.id]||0)-postePrevu(ym,p.id))})).sort((a,b)=>b.def-a.def);
+  $("trTo").innerHTML=dst.map(x=>`<option value="${x.p.id}">${esc(x.p.label)}${x.def>0?` — dépassé de ${fm(x.def)}`:""}</option>`).join("");
+  trDefault();
+}
+function trDefault(){
+  const ym=month,from=+$("trFrom").value,to=+$("trTo").value,d=dispo(ym,from),def=Math.max(0,(reel(ym)[to]||0)-postePrevu(ym,to));
+  $("trAmt").value=(def>0?Math.min(d,def):d)||"";trPreview();
+}
+function trPreview(){
+  const ym=month,from=+$("trFrom").value,to=+$("trTo").value,amt=Math.round(nz($("trAmt").value)),d=dispo(ym,from);
+  const w=$("trWarn");w.hidden=amt<=d;if(amt>d)w.textContent=`⚠️ Le solde disponible est de ${fm(d)} seulement.`;
+  if(!poste(from)||!poste(to)){$("trPrev").textContent="";return}
+  const pf=postePrevu(ym,from),pt=postePrevu(ym,to),rt=reel(ym)[to]||0;
+  $("trPrev").innerHTML=`${esc(poste(from).label)} : prévu ${fm(pf)} → <b>${fm(pf-amt)}</b><br>${esc(poste(to).label)} : prévu ${fm(pt)} → <b>${fm(pt+amt)}</b> (réel ${fm(rt)})`;
+}
+$("trFrom").onchange=fillTrTo;$("trTo").onchange=trDefault;$("trAmt").addEventListener("input",trPreview);
+$("trMax").onclick=()=>{$("trAmt").value=dispo(month,+$("trFrom").value)||"";trPreview()};
+$("openTr").onclick=()=>openTr(null);
+$("trOk").onclick=()=>{
+  const ym=month,from=+$("trFrom").value,to=+$("trTo").value,amt=Math.round(nz($("trAmt").value));
+  if(!poste(from)||!poste(to)||from===to){toast("Choisissez deux postes différents.");return}
+  if(!amt){toast("Saisissez un montant.");return}
+  const d=dispo(ym,from);if(amt>d){toast(`Maximum disponible : ${fm(d)}.`);return}
+  (transferts[ym]=transferts[ym]||[]).push({id:uid(),date:today(),from,to,montant:amt,note:$("trNote").value.trim()});
+  persist();$("dlgTr").close();renderAll();toast("Montant réaffecté.");
+};
+$("s-bud").addEventListener("click",e=>{
+  const f=e.target.closest("[data-tr-from]");if(f){openTr(+f.dataset.trFrom);return}
+  const d=e.target.closest("[data-del-tr]");
+  if(d&&confirm("Annuler cette réaffectation ?")){transferts[month]=trList(month).filter(t=>String(t.id)!==d.dataset.delTr);persist();renderAll()}
+});
+function renderTr(){
+  const l=trList(month).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  $("trTitle").textContent=`Réaffectations du mois (${l.length})`;
+  $("trRows").innerHTML=l.length?l.map(t=>`<div class="trow"><div class="tinfo"><strong>${esc(poste(t.from)?.label||"—")} → ${esc(poste(t.to)?.label||"—")}</strong><span class="note">${dateFR(t.date)}${t.note?" · "+esc(t.note):""}</span></div><b style="font-size:13px;white-space:nowrap">${fm(t.montant)}</b><button type="button" class="btn-del no-print" data-del-tr="${t.id}" aria-label="Annuler la réaffectation">×</button></div>`).join(""):'<p class="note" style="padding-top:10px">Aucune réaffectation ce mois-ci. Touchez ⇄ sur un poste qui a un solde disponible.</p>';
+}
+function trPdf(T){
+  const l=trList(month).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  return l.length?"<h2>Réaffectations</h2>"+T(["Date","De","Vers","Montant","Motif"],l.map(t=>[dateFR(t.date),esc(poste(t.from)?.label||"—"),esc(poste(t.to)?.label||"—"),fmt(t.montant),esc(t.note||"")]),["Total","","",fmt(sum(l.map(t=>t.montant))),""]):"";
+}
+
+/* ============ BILAN DÉTAILLÉ DU MOIS ============ */
+function renderBm(){
+  const f=$("bmFrame");f.onload=()=>{try{f.style.height=(f.contentDocument.documentElement.scrollHeight+10)+"px"}catch(e){}};
+  f.srcdoc=buildPDF("bilanmois");
+}
+function bilanBody(){
+  const ym=month,lab=monthLabel(ym),inc=totalRev(ym),rl=reel(ym),tr=sum(Object.values(rl)),prev=totalPrev(ym),sol=inc-tr,P=vp();
+  if(!inc&&!tr)return `<p>Aucune donnée pour ${esc(lab)} : ajoutez des revenus et des dépenses pour obtenir le bilan.</p>`;
+  const deps=(depenses[ym]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id),gs=giftsIn(ym).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const cour=sum(deps.map(d=>d.montant)),gSum=sum(gs.map(g=>g.amount));
+  const sg=n=>(n>0?"+":n<0?"-":"")+fm(Math.abs(n)),cl=v=>v<0?"err":"ok",pc=(a,b)=>b>0?pctF(a/b*100):"—",short=p=>p.label.replace(/\s*\(.*\)/,"");
+  const tbl=(hd,rows,foot,r=[])=>`<div class="sc"><table><thead><tr>${hd.map((x,i)=>`<th${r.includes(i)?' class="r"':""}>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(rw=>`<tr>${rw.map((c,i)=>`<td${r.includes(i)?' class="r"':""}>${c}</td>`).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr class="tfoot">${foot.map((c,i)=>`<td${r.includes(i)?' class="r"':""}>${c}</td>`).join("")}</tr></tfoot>`:""}</table></div>`;
+  const stat=a=>`<div class="stat-row">${a.map(([l,v])=>`<div class="stat-box"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("")}</div>`;
+  const ul=a=>`<ul class="bl2">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  const bar=(label,v,mx,cls,txt)=>`<div class="bc"><div class="bl">${label}</div><div class="bt"><div class="b2 ${cls}" style="width:${Math.max(1,v/mx*100)}%"></div></div><div class="bv">${txt}</div></div>`;
+  let n=0;const H=t=>`<h2>${++n}. ${t}</h2>`;
+
+  /* données par poste */
+  const rows=P.map(p=>{const pv=postePrevu(ym,p.id),r=rl[p.id]||0;return{p,pv,r,e:pv-r,net:trNet(ym,p.id)}});
+  const over=rows.filter(x=>x.pv>0&&x.r>x.pv).sort((a,b)=>a.e-b.e);
+  const okp=rows.filter(x=>x.r>0&&x.r<=x.pv),zero=rows.filter(x=>x.r===0&&x.pv>0);
+  const rv=revLines(ym,false).filter(r=>r.montant>0).sort((a,b)=>b.montant-a.montant),pon=sum(rv.filter(r=>r.freq==="Ponctuel").map(r=>r.montant));
+  const ex=deps.filter(d=>d.exc),exTot=sum(ex.map(d=>d.montant));
+  let h="";
+
+  /* 1. synthèse */
+  h+=H("Synthèse")+stat([["REVENUS",fmt(inc)],["PRÉVU",fmt(prev)],["DÉPENSES RÉELLES",fmt(tr)],["SOLDE",`<span class="${cl(sol)}">${fmt(sol)}</span>`]]);
+  const s1=[`Les dépenses réelles (${fm(tr)}, dont ${fm(gSum)} de versements de dons et ${fm(tr-gSum)} de dépenses courantes) ${sol<0?`dépassent les revenus de <b>${fm(-sol)}</b>`:sol>0?`restent inférieures aux revenus : excédent de <b>${fm(sol)}</b>`:"égalent les revenus"}.`,
+    `Sur ${rows.length} postes : <b>${over.length}</b> en dépassement, <b>${okp.length}</b> respecté${okp.length>1?"s":""}, <b>${zero.length}</b> sans aucune dépense.`];
+  if(over.length)s1.push("Principaux dépassements : "+over.slice(0,3).map(x=>`${esc(short(x.p))} (${sg(x.e)})`).join(", ")+".");
+  h+=ul(s1);
+
+  /* 2. revenus */
+  h+=H("Revenus du mois")+(rv.length?tbl(isSolo()?["Source","Fréquence","Montant","Part"]:["Source","Responsable","Fréquence","Montant","Part"],
+    rv.map(r=>isSolo()?[esc(r.source),r.freq,fm(r.montant),pc(r.montant,inc)]:[esc(r.source),esc(respName(r.resp)),r.freq,fm(r.montant),pc(r.montant,inc)]),
+    isSolo()?["Total","",fm(inc),"100 %"]:["Total","","",fm(inc),"100 %"],isSolo()?[2,3]:[3,4])
+    +`<p class="nb">Revenus ponctuels : ${fm(pon)} (${pc(pon,inc)} des revenus).</p>`:"<p>Aucun revenu saisi ce mois-ci.</p>");
+
+  /* 3. budget par poste */
+  h+=H("Budget et réel par poste")+tbl(["Poste","%","Prévu","Réel","% des revenus","Écart","Exéc."],
+    rows.map(x=>[esc(x.p.label),x.p.pct+" %",fm(x.pv)+(x.net?`<br><small>dont ${sg(x.net)} réaffecté</small>`:""),fm(x.r),pc(x.r,inc),`<span class="${cl(x.e)}">${sg(x.e)}</span>`,x.pv>0?Math.round(x.r/x.pv*100)+" %":"—"]),
+    ["TOTAL",sum(P.map(p=>p.pct))+" %",fm(prev),fm(tr),pc(tr,inc),`<span class="${cl(prev-tr)}">${sg(prev-tr)}</span>`,prev>0?Math.round(tr/prev*100)+" %":"—"],[1,2,3,4,5,6]);
+  const mx=Math.max(1,...rows.map(x=>Math.max(x.pv,x.r)));
+  h+=`<h3>Prévu (gris) et réel (couleur) par poste</h3>`+rows.map(x=>`<div class="bc"><div class="bl">${esc(short(x.p))}</div><div class="bt"><div class="b1" style="width:${x.pv/mx*100}%"></div><div class="b2 ${x.r>x.pv?"bad":"g"}" style="width:${Math.max(x.r>0?1:0,x.r/mx*100)}%"></div></div><div class="bv">${fm(x.r)}</div></div>`).join("");
+
+  /* 4. réaffectations */
+  const trl=trList(ym).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  if(trl.length)h+=H("Réaffectations entre postes")+tbl(["Date","De","Vers","Montant","Motif"],trl.map(t=>[dateFR(t.date),esc(poste(t.from)?.label||"—"),esc(poste(t.to)?.label||"—"),fm(t.montant),esc(t.note||"")]),["Total","","",fm(sum(trl.map(t=>t.montant))),""],[3])
+    +`<p class="nb">Les montants prévus ci-dessus tiennent compte de ces réaffectations ; le total prévu ne change pas.</p>`;
+
+  /* 5. détail par poste */
+  h+=`<div class="pb"></div>`+H("Détail des dépenses par poste");
+  h+=P.map(p=>{
+    const pv=postePrevu(ym,p.id),r=rl[p.id]||0;let body;
+    if(p.id===DONS){
+      const ent=[...deps.filter(d=>d.posteId===DONS).map(d=>[dateFR(d.date),esc(d.description),fm(d.montant)]),...gs.map(g=>[dateFR(g.date),`${esc(g.rubric)} <small>(${CAT[g.cat]})</small>`,fm(g.amount)])];
+      if(!ent.length)return"";body=tbl(["Date","Rubrique","Montant"],ent,["","Total",fm(r)],[2]);
+    }else{
+      const e=deps.filter(d=>d.posteId===p.id);if(!e.length)return"";
+      body=tbl(["Date","Libellé","Montant"],e.map(d=>[dateFR(d.date),esc(d.description&&d.description!=="—"?d.description:"—")+(d.exc?" <small>★ exceptionnelle</small>":""),fm(d.montant)]),["","Total",fm(r)],[2]);
+    }
+    return `<h3>${esc(p.label)} — ${fm(r)} <span style="font-weight:normal;color:#666">(prévu ${fm(pv)}, exécution ${pv>0?Math.round(r/pv*100)+" %":"—"})</span></h3>`+body;
+  }).join("");
+  if(zero.length)h+=`<p class="nb" style="margin-top:10px">Postes sans dépense : ${zero.map(x=>`${esc(short(x.p))} (${fm(x.pv)} prévus)`).join(", ")}. Total non engagé : ${fm(sum(zero.map(x=>x.pv)))}.</p>`;
+
+  /* 6. exceptionnelles */
+  h+=H("Dépenses exceptionnelles et solde corrigé");
+  if(ex.length){
+    h+=tbl(["Date","Libellé","Poste","Montant"],ex.map(d=>[dateFR(d.date),esc(d.description&&d.description!=="—"?d.description:"—"),esc(short(poste(d.posteId)||{label:"—"})),fm(d.montant)]),["Total","","",fm(exTot)],[3]);
+    h+=tbl(["Lecture","Dépenses","Solde"],[["Réel total",fm(tr),`<span class="${cl(sol)}">${sg(sol)}</span>`],["Hors dépenses exceptionnelles",fm(tr-exTot),`<span class="${cl(sol+exTot)}">${sg(sol+exTot)}</span>`]],null,[1,2]);
+    h+=`<p class="nb">${ex.length} dépense${ex.length>1?"s":""} marquée${ex.length>1?"s":""} « exceptionnelle${ex.length>1?"s":""} » (${pc(exTot,inc)} des revenus). Le solde corrigé montre ce que le mois aurait donné sans elles.</p>`;
+  }else h+=`<p class="nb" style="margin-top:0">Aucune dépense marquée « exceptionnelle » ce mois-ci. Cochez cette case en modifiant une dépense (dette, amende, soins, imprévu…) pour obtenir ici le solde corrigé.</p>`;
+
+  /* 7. rythme */
+  const [yy,mm]=ym.split("-").map(Number),dim=new Date(yy,mm,0).getDate(),nd=ym===today().slice(0,7)?+today().slice(8):dim;
+  const WK=[[1,7],[8,14],[15,21],[22,28],[29,31]].filter(w=>w[0]<=dim).map(([a,b])=>{
+    const l=deps.filter(d=>{const j=+d.date.slice(8,10);return j>=a&&j<=b});
+    return{lab:`${a} – ${Math.min(b,dim)} ${MOIS_C[mm-1].toLowerCase()}`,v:sum(l.map(d=>d.montant)),top:l.slice().sort((x,y)=>y.montant-x.montant).slice(0,2).map(d=>`${esc(d.description&&d.description!=="—"?d.description:short(poste(d.posteId)||{label:"—"}))} (${fm(d.montant)})`).join(", ")};
+  });
+  h+=H("Rythme des dépenses dans le mois");
+  if(cour>0){
+    const wm=Math.max(1,...WK.map(w=>w.v));
+    h+=`<h3>Dépenses courantes par semaine (hors versements de dons)</h3>`+WK.map(w=>bar(w.lab,w.v,wm,"n",fm(w.v))).join("");
+    h+=tbl(["Semaine","Dépenses","Principales dépenses"],WK.map(w=>[w.lab,fm(w.v),w.top||"—"]),["Total",fm(cour),""],[1]);
+    const byDay={};deps.forEach(d=>byDay[d.date]=(byDay[d.date]||0)+d.montant);
+    const top=Object.entries(byDay).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    h+=`<p class="nb">Jours les plus chargés : ${top.map(([d,v])=>`${dateFR(d)} (${fm(v)})`).join(", ")}. Dépenses sur ${Object.keys(byDay).length} jour${Object.keys(byDay).length>1?"s":""}, moyenne de ${fm(Math.round(cour/Math.max(1,nd)))} par jour${nd<dim?` (sur ${nd} jours écoulés)`:""}.</p>`;
+  }else h+=`<p class="nb" style="margin-top:0">Aucune dépense courante enregistrée.</p>`;
+
+  /* 8. indicateurs */
+  const big=rows.slice().sort((a,b)=>b.r-a.r)[0],ep=rows.find(x=>x.p.id===9),ind=[];
+  if(big&&big.r>0)ind.push(`<b>Poste le plus lourd</b> : ${esc(short(big.p))}, ${fm(big.r)} (${pc(big.r,inc)} des revenus).`);
+  if(ep)ind.push(`<b>Épargne / Projet</b> : ${fm(ep.r)} dépensés, soit ${pc(ep.r,inc)} des revenus pour ${ep.p.pct} % prévus.`);
+  ind.push(`<b>Dons</b> : ${fm(rl[DONS]||0)}, soit ${pc(rl[DONS]||0,inc)} des revenus.`);
+  h+=H("Autres indicateurs")+ul(ind);
+
+  /* 9. recommandations */
+  const rec=[],freeTot=sum(rows.filter(x=>x.p.id!==DONS&&x.e>0).map(x=>x.e)),overTot=sum(over.filter(x=>x.p.id!==DONS).map(x=>-x.e));
+  over.slice(0,4).forEach(x=>rec.push(`<b>${esc(short(x.p))}</b> : dépassement de ${fm(-x.e)} (${Math.round(x.r/x.pv*100)} % du prévu).${x.p.id===DONS?"":" Si ce niveau de dépense se répète, relevez son pourcentage dans les réglages."}`));
+  if(freeTot>0&&overTot>0)rec.push(`${fm(freeTot)} restent disponibles sur d'autres postes : vous pouvez en réaffecter jusqu'à <b>${fm(Math.min(freeTot,overTot))}</b> vers les postes en dépassement (écran Budget, bouton ⇄).`);
+  if(zero.length)rec.push(`${zero.length} poste${zero.length>1?"s":""} sans dépense (${fm(sum(zero.map(x=>x.pv)))} non engagés) : à verser, ou à réaffecter si le besoin est ailleurs.`);
+  if(exTot>0)rec.push(`Les dépenses exceptionnelles (${fm(exTot)}) pèsent ${pc(exTot,inc)} des revenus : prévoyez une provision pour imprévus et dettes.`);
+  if(inc>0&&pon/inc>.25)rec.push(`Les revenus ponctuels représentent ${pc(pon,inc)} des revenus : évitez de les intégrer au budget courant et affectez-les d'abord aux dettes et à l'épargne.`);
+  if(sol<0)rec.push(`Le mois se termine en déficit de ${fm(-sol)} : vérifiez comment il a été couvert (report, épargne…).`);
+  else if(sol>0)rec.push(`Excédent de ${fm(sol)} : à affecter à l'épargne ou aux postes d'aide.`);
+  if(!rec.length)rec.push("Mois bien maîtrisé : aucun dépassement à signaler.");
+  h+=H("Recommandations")+`<ul class="bl2">${rec.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  return h+`<p class="nb">Totaux calculés à partir des revenus, dépenses, versements de dons et réaffectations saisis dans l'application pour ${esc(lab)}.</p>`;
+}
+
 /* ============ PDF / PARTAGE ============ */
 function buildPDF(section){
   const lab=monthLabel(month),inc=totalRev(month),rl=reel(month),tr=sum(Object.values(rl));
   const T=(h,rows,foot)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr class="tfoot">${foot.map(c=>`<td>${c}</td>`).join("")}</tr></tfoot>`:""}</table>`;
   const stat=(a)=>`<div class="stat-row">${a.map(([l,v])=>`<div class="stat-box"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("")}</div>`;
-  let h=`<html><head><meta charset="UTF-8"/><title>${esc(appKind())}</title><style>body{font-family:Arial,sans-serif;color:#000;padding:20px;font-size:12px}h2{color:#1A2F5A;font-size:14px;margin:16px 0 8px}table{width:100%;border-collapse:collapse;margin-bottom:14px}th{background:#0A1628;color:#C9A84C;padding:7px;text-align:left;font-size:11px}td{padding:6px 8px;border-bottom:1px solid #eee;font-size:11px}tr:nth-child(even) td{background:#f8f8f8}.tfoot td{background:#0A1628;color:#C9A84C;font-weight:bold}.ok{color:#27AE60}.err{color:#E74C3C}.warn{color:#E67E22}.hb{background:#0A1628;color:#fff;padding:14px;border-radius:8px;margin-bottom:16px}.hb h1{color:#C9A84C;font-size:18px;margin:0 0 4px}.hb p{color:#E8C96A;font-size:10px;margin:0}.stat-row{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}.stat-box{background:#f0f4ff;border-left:4px solid #C9A84C;padding:8px 12px;flex:1;min-width:110px}.lbl{font-size:10px;color:#666}.val{font-size:15px;font-weight:bold;color:#0A1628}.dh{background:#1A2F5A;color:#C9A84C;padding:5px 9px;font-weight:bold;margin-top:8px}</style></head><body><div class="hb"><h1>${esc(appKind())} — ${esc(appTitle())}</h1><p>${(section==="annuel"?"BILAN ANNUEL "+year:lab).toUpperCase()}</p></div>`;
+  let h=`<html><head><meta charset="UTF-8"/><title>${esc(appKind())}</title><style>body{font-family:Arial,sans-serif;color:#000;padding:20px;font-size:12px}h2{color:#1A2F5A;font-size:14px;margin:16px 0 8px}table{width:100%;border-collapse:collapse;margin-bottom:14px}th{background:#0A1628;color:#C9A84C;padding:7px;text-align:left;font-size:11px}td{padding:6px 8px;border-bottom:1px solid #eee;font-size:11px}tr:nth-child(even) td{background:#f8f8f8}.tfoot td{background:#0A1628;color:#C9A84C;font-weight:bold}.ok{color:#27AE60}.err{color:#E74C3C}.warn{color:#E67E22}.hb{background:#0A1628;color:#fff;padding:14px;border-radius:8px;margin-bottom:16px}.hb h1{color:#C9A84C;font-size:18px;margin:0 0 4px}.hb p{color:#E8C96A;font-size:10px;margin:0}.stat-row{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}.stat-box{background:#f0f4ff;border-left:4px solid #C9A84C;padding:8px 12px;flex:1;min-width:110px}.lbl{font-size:10px;color:#666}.val{font-size:15px;font-weight:bold;color:#0A1628}.dh{background:#1A2F5A;color:#C9A84C;padding:5px 9px;font-weight:bold;margin-top:8px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}h3{color:#1A2F5A;font-size:12px;margin:14px 0 6px}.sc{overflow-x:auto}.r{text-align:right}td small{color:#888}.bc{display:flex;align-items:center;gap:8px;margin:4px 0}.bl{width:34%;font-size:10px}.bt{flex:1}.b1{height:5px;background:#c8ccd6;margin-bottom:2px}.b2{height:7px}.b2.g{background:#27AE60}.b2.bad{background:#E74C3C}.b2.n{background:#C9A84C}.bv{width:72px;font-size:10px;text-align:right}.nb{font-size:10px;color:#666;margin:-6px 0 12px}ul.bl2{margin:6px 0 10px;padding-left:18px}ul.bl2 li{margin:3px 0;font-size:11.5px;line-height:1.45}.pb{page-break-before:always}h2,h3{page-break-after:avoid}tr{page-break-inside:avoid}</style></head><body><div class="hb"><h1>${esc(appKind())} — ${esc(appTitle())}</h1><p>${(section==="annuel"?"BILAN ANNUEL "+year:section==="bilanmois"?"BILAN DÉTAILLÉ · "+lab:lab).toUpperCase()}</p></div>`;
   if(section==="revenus")h+=stat([["TOTAL REVENUS",fmt(inc)],["DÉPENSÉ",fmt(tr)],["SOLDE",fmt(inc-tr)]])+"<h2>Revenus</h2>"+T(["Source","Responsable","Fréquence","Montant"],revLines(month,false).map(r=>[esc(r.source),esc(respName(r.resp)),r.freq,fmt(r.montant)]),["Total","","",fmt(inc)]);
-  if(section==="budget")h+=stat([["REVENUS",fmt(inc)],["PRÉVU",fmt(totalPrev(month))],["RÉEL",fmt(tr)],["SOLDE",fmt(inc-tr)]])+"<h2>Budget du mois</h2>"+T(["Poste","%","Prévu","Réel","Écart","Statut"],vp().map(p=>{const pv=postePrevu(month,p.id),r=rl[p.id]||0,st=statut(pv,r);return[esc(p.label),p.pct+" %",fmt(pv),fmt(r),`<span class="${pv-r>=0?"ok":"err"}">${pv-r>=0?"+":""}${fmt(pv-r)}</span>`,`<span class="${st.cls}">${st.label}</span>`]}),["TOTAUX",sum(vp().map(p=>p.pct))+" %",fmt(totalPrev(month)),fmt(tr),"",""]);
+  if(section==="budget")h+=stat([["REVENUS",fmt(inc)],["PRÉVU",fmt(totalPrev(month))],["RÉEL",fmt(tr)],["SOLDE",fmt(inc-tr)]])+"<h2>Budget du mois</h2>"+T(["Poste","%","Prévu","Réel","Écart","Statut"],vp().map(p=>{const pv=postePrevu(month,p.id),r=rl[p.id]||0,st=statut(pv,r);return[esc(p.label),p.pct+" %",fmt(pv),fmt(r),`<span class="${pv-r>=0?"ok":"err"}">${pv-r>=0?"+":""}${fmt(pv-r)}</span>`,`<span class="${st.cls}">${st.label}</span>`]}),["TOTAUX",sum(vp().map(p=>p.pct))+" %",fmt(totalPrev(month)),fmt(tr),"",""])+trPdf(T);
   if(section==="quotidien"){
     const grp={};(depenses[month]||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(d=>(grp[d.date]=grp[d.date]||[]).push(d));
-    h+=`<h2>Dépenses — ${lab}</h2>`+(Object.keys(grp).length?Object.entries(grp).map(([d,es])=>`<div class="dh">${dateFR(d)} — ${fmt(sum(es.map(x=>x.montant)))}</div>`+T(["Poste","Description","Montant"],es.map(x=>[esc(poste(x.posteId)?.label||"—"),esc(x.description),fmt(x.montant)]))).join(""):"<p>Aucune dépense enregistrée.</p>");
+    h+=`<h2>Dépenses — ${lab}</h2>`+(Object.keys(grp).length?Object.entries(grp).map(([d,es])=>`<div class="dh">${dateFR(d)} — ${fmt(sum(es.map(x=>x.montant)))}</div>`+T(["Poste","Description","Montant"],es.map(x=>[esc(poste(x.posteId)?.label||"—"),esc(x.description)+(x.exc?" ★ exceptionnelle":""),fmt(x.montant)]))).join(""):"<p>Aucune dépense enregistrée.</p>");
   }
   if(section==="dons"){const{p,blocks}=buildRows();h+=stat([["PRÉVU",fmt(p.total)],["VERSÉ",fmt(sum(giftsIn(month).map(g=>g.amount)))],["DÎME",fmt(p.tithe)]])+blocks.map(b=>`<h2>${CAT[b.cat]}</h2>`+T(["Rubrique","Prévu","Versé"],b.rows.map(x=>[esc(x.r),fmt(x.plan),fmt(x.paid)]),["Total",fmt(sum(b.rows.map(x=>x.plan))),fmt(sum(b.rows.map(x=>x.paid)))])).join("")}
   if(section==="annuel"){const rows=yearRows(year);h+=`<h2>Dépenses par poste ${year}</h2>`+T(["Poste",...MOIS_C,"Total"],vp().map(p=>{const v=rows.map(r=>r.rl[p.id]||0);return[esc(p.label),...v.map(x=>x?x.toLocaleString("fr-FR"):"—"),`<b>${sum(v).toLocaleString("fr-FR")}</b>`]}),["TOTAL",...rows.map(r=>r.dep.toLocaleString("fr-FR")),sum(rows.map(r=>r.dep)).toLocaleString("fr-FR")])+"<h2>Revenus et solde</h2>"+T(["Mois","Revenus","Dépensé","Solde"],rows.map(r=>[MOIS[r.m],fmt(r.inc),fmt(r.dep),fmt(r.inc-r.dep)]),["Total",fmt(sum(rows.map(r=>r.inc))),fmt(sum(rows.map(r=>r.dep))),fmt(sum(rows.map(r=>r.inc-r.dep)))])}
+  if(section==="bilanmois")h+=bilanBody();
   return h+`<p style="color:#aaa;font-size:9px;margin-top:24px;text-align:center">Généré le ${new Date().toLocaleDateString("fr-FR")}</p></body></html>`;
 }
 function exportPDF(section){
@@ -789,7 +982,7 @@ function exportPDF(section){
   win.document.write(buildPDF(section));win.document.close();win.focus();setTimeout(()=>win.print(),600);
 }
 async function partager(section){
-  const blob=new Blob([buildPDF(section)],{type:"text/html"}),name=`Budget_${section==="annuel"?year:month}.html`,file=new File([blob],name,{type:"text/html"});
+  const blob=new Blob([buildPDF(section)],{type:"text/html"}),name=`${section==="bilanmois"?"Bilan":"Budget"}_${section==="annuel"?year:month}.html`,file=new File([blob],name,{type:"text/html"});
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:appKind()+" — "+appTitle(),files:[file]})}catch(e){if(e.name!=="AbortError")download(name,buildPDF(section),"text/html")}}
   else download(name,buildPDF(section),"text/html");
 }
@@ -799,8 +992,8 @@ window.addEventListener("afterprint",()=>document.querySelectorAll("main details
 /* ============ AFFICHAGE ============ */
 function renderAll(){
   $("mlabel").textContent=monthLabel(month);
-  if(screen==="home")renderHome();else if(screen==="rev")renderRev();else if(screen==="bud")renderBud();
-  else if(screen==="dep")renderDep();else if(screen==="dons")renderDons();else if(screen==="bilan")renderBilan();else renderReg();
+  if(screen==="home")renderHome();else if(screen==="rev")renderRev();else if(screen==="bud"){renderBud();renderTr()}
+  else if(screen==="dep")renderDep();else if(screen==="dons")renderDons();else if(screen==="bilan")renderBilan();else if(screen==="bm")renderBm();else renderReg();
 }
 
 /* ============ DIALOGUE PROFIL ============ */
