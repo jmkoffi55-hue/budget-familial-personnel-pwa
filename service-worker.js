@@ -1,4 +1,4 @@
-const CACHE_NAME = "budget-familial-pwa-v2";
+const CACHE_NAME = "budget-familial-pwa-v3";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -27,6 +27,24 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+
+  const isPage = event.request.mode === "navigate" || new URL(event.request.url).pathname.endsWith("/index.html");
+
+  /* Pages : réseau d'abord (la nouvelle version s'affiche dès qu'il y a du réseau), cache en secours hors ligne */
+  if (isPage) {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
+        }
+        return response;
+      }).catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
+
+  /* Autres fichiers (icônes, manifeste) : cache d'abord */
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
