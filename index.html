@@ -132,6 +132,7 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
   <div class="toprow">
     <button type="button" class="back" id="backBtn" hidden aria-label="Retour au menu">‹ Menu</button>
     <div class="ttl"><h1 id="title">Budget Familial</h1><p id="sub"></p></div>
+    <div id="syncBadge" class="note" style="margin:0 0 0 auto;font-size:11px;white-space:nowrap" hidden></div>
   </div>
   <div class="monthnav" id="mnav"><button type="button" data-mshift="-1" aria-label="Mois précédent">‹</button><strong id="mlabel"></strong><button type="button" data-mshift="1" aria-label="Mois suivant">›</button></div>
 </div>
@@ -254,6 +255,14 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
 
 <!-- ===== RÉGLAGES ===== -->
 <section id="s-reg" hidden>
+  <details class="fold" id="syncFold" open>
+    <summary><div class="row"><strong>Synchronisation (compte)</strong><span class="note" id="syncSum" style="margin:0"></span></div></summary>
+    <div class="body" id="syncBody"></div>
+  </details>
+  <details class="fold" id="admFold" hidden>
+    <summary><div class="row"><strong>Administration des comptes</strong><span class="note" id="admSum" style="margin:0"></span></div></summary>
+    <div class="body"><div id="admBody"></div><div class="actions"><button type="button" class="btn-outline btn-sm" data-adm="refresh">Actualiser</button></div></div>
+  </details>
   <details class="fold">
     <summary><div class="row"><strong>Profil</strong><span class="note" id="profSum" style="margin:0"></span></div></summary>
     <div class="body"><p class="note" id="profDesc"></p><div class="actions"><button type="button" class="btn-gold btn-sm" id="editProfile">Modifier le profil</button></div></div>
@@ -332,7 +341,7 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
   <div class="seg" role="group" aria-label="Type de budget"><button type="button" id="pfCouple">En couple</button><button type="button" id="pfSolo">Seul(e)</button></div>
   <div class="field" style="margin-top:12px"><label for="pfNom" id="pfNomL">Nom du couple ou de la famille</label><input id="pfNom" class="inp" maxlength="40" autocomplete="off"></div>
   <div id="pfPart" class="cols2"><div class="field"><label for="pfP1">Prénom 1 (facultatif)</label><input id="pfP1" class="inp" maxlength="20" placeholder="Époux" autocomplete="off"></div><div class="field"><label for="pfP2">Prénom 2 (facultatif)</label><input id="pfP2" class="inp" maxlength="20" placeholder="Épouse" autocomplete="off"></div></div>
-  <div class="actions"><button type="button" class="btn-gold" id="pfOk">Commencer</button><button type="button" class="btn-outline" id="pfCancel" data-close>Annuler</button></div>
+  <div class="actions"><button type="button" class="btn-gold" id="pfOk">Commencer</button><button type="button" class="btn-outline" id="pfCancel" data-close>Annuler</button><button type="button" class="btn-outline" id="pfAccount" hidden>J'ai déjà un compte</button></div>
 </dialog>
 
 <dialog id="dlgDep">
@@ -386,6 +395,7 @@ dialog h3{margin-bottom:12px;color:var(--gold);font:700 16px Georgia,serif}
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="./supabase.js"></script>
 <script>
 /* ============ DONNÉES PAR DÉFAUT ============ */
 const MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
@@ -445,7 +455,7 @@ if(!store.get("koffi_mig1",false)){
 POSTES_DEF.forEach(p=>{if(!postes.some(x=>x.id===p.id))postes.push(clone(p))});
 postes.forEach(p=>{if(!Array.isArray(p.subs))p.subs=clone(SUBS_DEF[p.id]||[])});
 cfg.offers=toItems(cfg.offers);cfg.gals=toItems(cfg.gals);
-function persist(){if(profile)store.set("koffi_profile",profile);store.set("koffi_postes",postes);store.set("koffi_revenus",revenus);store.set("koffi_depenses",depenses);store.set("koffi_dons_cfg",cfg);store.set("koffi_dons",gifts);store.set("koffi_transferts",transferts)}
+function persist(){if(profile)store.set("koffi_profile",profile);store.set("koffi_postes",postes);store.set("koffi_revenus",revenus);store.set("koffi_depenses",depenses);store.set("koffi_dons_cfg",cfg);store.set("koffi_dons",gifts);store.set("koffi_transferts",transferts);if(typeof syncSoon==="function")syncSoon()}
 /* ============ PROFIL (couple ou personne seule) ============ */
 let profile=store.get("koffi_profile",null);
 if(!profile&&(Object.keys(revenus).length||Object.keys(depenses).length||gifts.length))profile={type:"couple",nom:"Koffi",p1:"Homme",p2:"Femme"};
@@ -779,6 +789,7 @@ function renderReg(){
   renderList("offerRows",cfg.offers,cfg.offerReserve,"offer");renderList("galRows",cfg.gals,cfg.galReserve,"gal");
   fillSelect("offerReserve",cfg.offers,cfg.offerReserve);fillSelect("galReserve",cfg.gals,cfg.galReserve);
   renderSubs();
+  if(!document.activeElement||!$("syncBody").contains(document.activeElement))renderSync();
   $("cntOffer").textContent=cfg.offers.length+" rubriques";$("cntGal").textContent=cfg.gals.length+" rubriques";
 }
 $("s-reg").addEventListener("input",e=>{
@@ -1068,7 +1079,7 @@ function openProfile(first){
   pfFirst=!!first;const p=pn();
   $("pfNom").value=p.nom||"";$("pfP1").value=p.p1||"";$("pfP2").value=p.p2||"";
   $("pfTitle").textContent=first?"Bienvenue":"Modifier le profil";$("pfIntro").hidden=!first;
-  $("pfOk").textContent=first?"Commencer":"Enregistrer";$("pfCancel").hidden=first;
+  $("pfOk").textContent=first?"Commencer":"Enregistrer";$("pfCancel").hidden=first;$("pfAccount").hidden=!first;
   setPfType(first?"couple":p.type);$("dlgProfile").showModal();setTimeout(()=>$("pfNom").focus(),50);
 }
 $("pfCouple").onclick=()=>setPfType("couple");$("pfSolo").onclick=()=>setPfType("seul");
@@ -1079,6 +1090,7 @@ $("pfOk").onclick=()=>{
   applyProfile();persist();$("dlgProfile").close();pfFirst=false;route();toast("Profil enregistré.");
 };
 $("editProfile").onclick=()=>openProfile(false);
+$("pfAccount").onclick=()=>{pfFirst=false;$("dlgProfile").close();go("reg")};
 
 /* ============ INSTALLATION PWA ============ */
 let deferredInstallPrompt = null;
@@ -1120,7 +1132,219 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       .catch(error => console.error("Erreur d'enregistrement du service worker :", error));
   });
 }
+/* ============ SYNCHRONISATION (Supabase) ============ */
+const SB_URL="https://haadikgxjhtboxisapxs.supabase.co",SB_KEY="sb_publishable_uMkmuMPFRpOaQK6rr1JRdQ_LJFeuVml";
+const WAVE_NUMERO="07 47 28 46 94",PRIX_COMPTE="2 000 F";
+var sb=null,sbUser=null,acct=null,syncOn=false,syncApplying=false,syncTimer=null,syncChain=Promise.resolve(),syncState="off",syncChan=null;
+const SYNC_KEYS=["postes","revenus","depenses","cfg","gifts","transferts","profile"];
+const SGET={postes:()=>postes,revenus:()=>revenus,depenses:()=>depenses,cfg:()=>cfg,gifts:()=>gifts,transferts:()=>transferts,profile:()=>profile};
+function sset(k,v){if(k==="postes")postes=v;else if(k==="revenus")revenus=v;else if(k==="depenses")depenses=v;else if(k==="cfg")cfg=v;else if(k==="gifts")gifts=v;else if(k==="transferts")transferts=v;else if(k==="profile")profile=v}
+const J=x=>JSON.stringify(x===undefined?null:x),same=(a,b)=>J(a)===J(b);
+const getBase=()=>store.get("koffi_sync_base",{uid:null,k:{}}),setBase=b=>store.set("koffi_sync_base",b);
+
+/* --- fusion à 3 voies : B = dernier état commun, L = local, R = distant --- */
+function mergeById(B,L,R){
+  const bm=new Map((B||[]).map(x=>[x.id,x])),lm=new Map((L||[]).map(x=>[x.id,x])),rm=new Map((R||[]).map(x=>[x.id,x]));
+  const ids=[],seen=new Set();[...(L||[]),...(R||[])].forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);ids.push(x.id)}});
+  const out=[];
+  ids.forEach(id=>{const b=bm.get(id),l=lm.get(id),r=rm.get(id);
+    if(l&&r)out.push(b&&same(l,b)?r:l);
+    else if(l){if(!(b&&same(l,b)))out.push(l)}
+    else if(r){if(!(b&&same(r,b)))out.push(r)}
+  });
+  return out;
+}
+function mergeMonths(B,L,R){
+  const out={},ks=new Set([...Object.keys(L||{}),...Object.keys(R||{})]);
+  ks.forEach(ym=>{out[ym]=mergeById((B||{})[ym],(L||{})[ym],(R||{})[ym])});
+  return out;
+}
+function mergeObj(B,L,R){
+  const o={},ks=new Set([...Object.keys(L||{}),...Object.keys(R||{})]);
+  ks.forEach(k=>{const b=B?B[k]:undefined,l=L?L[k]:undefined,r=R?R[k]:undefined,v=same(l,b)?r:l;if(v!==undefined)o[k]=v});
+  return o;
+}
+function mergeKey(k,B,L,R){
+  if(R===undefined||R===null)return L;
+  if(L===undefined||L===null)return R;
+  if(k==="postes")return mergeById(B,L,R).sort((a,b)=>a.id-b.id);
+  if(k==="gifts")return mergeById(B,L,R);
+  if(k==="revenus"||k==="depenses"||k==="transferts")return mergeMonths(B,L,R);
+  return mergeObj(B,L,R);
+}
+
+/* --- état affiché --- */
+function setSync(st){
+  syncState=st;const b=$("syncBadge");if(!b)return;
+  const T={ok:"☁️ Synchronisé",syncing:"🔄 Synchronisation…",pending:"⏳ En attente",offline:"📴 Hors connexion",err:"⚠️ Erreur de synchro"};
+  b.hidden=!T[st]||!syncOn;b.textContent=T[st]||"";
+}
+function afterApply(){
+  cfg=Object.assign(defCfg(),cfg||{});cfg.offers=toItems(cfg.offers);cfg.gals=toItems(cfg.gals);
+  if(!Array.isArray(gifts))gifts=[];
+  if(!Array.isArray(postes)||!postes.length)postes=clone(POSTES_DEF);
+  POSTES_DEF.forEach(p=>{if(!postes.some(x=>x.id===p.id))postes.push(clone(p))});
+  postes.forEach(p=>{if(!Array.isArray(p.subs))p.subs=clone(SUBS_DEF[p.id]||[])});
+  revenus=revenus||{};depenses=depenses||{};transferts=transferts||{};
+  normRevenus();if(profile)applyProfile();
+  syncApplying=true;try{persist()}finally{syncApplying=false}
+  if(profile&&$("dlgProfile").open){pfFirst=false;$("dlgProfile").close()}
+  if(screen==="home"){$("title").textContent=appKind();$("sub").textContent=appTitle().toUpperCase()}
+  renderAll();
+}
+
+/* --- synchroniser une clé : lire, fusionner, écrire si besoin (avec contrôle de version) --- */
+async function syncKey(k,base){
+  for(let i=0;i<6;i++){
+    const L0=J(SGET[k]());
+    const {data:row,error}=await sb.from("donnees").select("valeur,modifie_le").eq("user_id",sbUser.id).eq("cle",k).maybeSingle();
+    if(error)throw error;
+    const R=row?row.valeur:undefined,M=mergeKey(k,base.k[k],SGET[k](),R);
+    if(M===undefined||M===null)return{k,changed:false,base:null};
+    if(!row||!same(M,R)){
+      const ts=new Date().toISOString();
+      if(!row){const {error:e}=await sb.from("donnees").insert({user_id:sbUser.id,cle:k,valeur:M,modifie_le:ts});if(e){if(e.code==="23505")continue;throw e}}
+      else{const {data:up,error:e}=await sb.from("donnees").update({valeur:M,modifie_le:ts}).eq("user_id",sbUser.id).eq("cle",k).eq("modifie_le",row.modifie_le).select("cle");if(e)throw e;if(!up||!up.length)continue}
+    }
+    if(J(SGET[k]())!==L0)return{k,changed:false,base:null,again:true};
+    if(!same(M,SGET[k]())){sset(k,M);return{k,changed:true,base:M}}
+    return{k,changed:false,base:M};
+  }
+  throw new Error("conflit de synchronisation");
+}
+function enqueue(fn){syncChain=syncChain.then(fn,fn);return syncChain}
+function syncKeys(keys){
+  if(!keys||!keys.length)return Promise.resolve();
+  return enqueue(async()=>{
+    if(!syncOn||!sb||!sbUser)return;
+    if(!navigator.onLine){setSync("offline");return}
+    setSync("syncing");
+    try{
+      const base=getBase();let changed=false,again=false;
+      for(const k of keys){const r=await syncKey(k,base);if(r.base!==null)base.k[k]=r.base;if(r.changed)changed=true;if(r.again)again=true}
+      setBase(base);if(changed)afterApply();
+      setSync(again?"pending":"ok");if(again)syncSoon();renderSync();
+    }catch(e){console.warn("synchro:",e);setSync(navigator.onLine?"err":"offline")}
+  });
+}
+function dirtyKeys(){const b=getBase();return SYNC_KEYS.filter(k=>SGET[k]()!=null&&!same(SGET[k](),b.k[k]))}
+function syncSoon(){if(!syncOn||syncApplying)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncKeys(dirtyKeys()),900)}
+
+function subscribe(){
+  if(syncChan){try{sb.removeChannel(syncChan)}catch(e){}syncChan=null}
+  syncChan=sb.channel("donnees-"+sbUser.id)
+    .on("postgres_changes",{event:"*",schema:"public",table:"donnees",filter:"user_id=eq."+sbUser.id},p=>{const k=(p.new&&p.new.cle)||(p.old&&p.old.cle);if(k)syncKeys([k])})
+    .subscribe(st=>{if(st==="SUBSCRIBED")syncKeys(SYNC_KEYS)});
+}
+function stopSync(){syncOn=false;clearTimeout(syncTimer);if(sb&&syncChan){try{sb.removeChannel(syncChan)}catch(e){}}syncChan=null;setSync("off")}
+async function startSync(){
+  const {data,error}=await sb.from("donnees").select("cle,valeur").eq("user_id",sbUser.id);
+  if(error){setSync("err");return}
+  const b=getBase();
+  if(b.uid!==sbUser.id){
+    const localHas=Object.keys(revenus).length||Object.keys(depenses).length||gifts.length;
+    if(data.length){
+      if(localHas&&!confirm("Ce compte contient déjà des données.\n\nLes récupérer sur ce téléphone ? Les données actuelles de ce téléphone seront remplacées (une copie de secours est conservée).")){await sb.auth.signOut();return}
+      store.set("koffi_backup_avant_sync",{date:today(),postes,revenus,depenses,cfg,gifts,transferts,profile});
+      const nb={uid:sbUser.id,k:{}};
+      data.forEach(r=>{sset(r.cle,r.valeur);nb.k[r.cle]=r.valeur});
+      setBase(nb);afterApply();
+    }else setBase({uid:sbUser.id,k:{}});
+  }
+  syncOn=true;setSync("syncing");subscribe();syncKeys(SYNC_KEYS);
+}
+
+/* --- compte --- */
+function frErr(e){const m=(e&&e.message)||"";
+  if(/Invalid login/i.test(m))return"E-mail ou mot de passe incorrect.";
+  if(/already registered|already been registered/i.test(m))return"Cet e-mail a déjà un compte. Connectez-vous.";
+  if(/at least 6/i.test(m))return"Mot de passe : 6 caractères minimum.";
+  if(/valid email|invalid.*email/i.test(m))return"Adresse e-mail invalide.";
+  if(/rate limit/i.test(m))return"Trop de tentatives. Réessayez dans quelques minutes.";
+  if(/network|fetch/i.test(m))return"Pas de connexion internet.";
+  return m||"Erreur.";
+}
+async function loadAcct(){
+  const {data,error}=await sb.from("comptes").select("*").eq("user_id",sbUser.id).maybeSingle();
+  acct=error?null:data;
+}
+async function onUserChange(){
+  stopSync();acct=null;
+  if(sbUser){await loadAcct();if(acct&&acct.actif)await startSync()}
+  renderSync();
+}
+async function authInit(){
+  renderSync();
+  if(!window.supabase)return;
+  try{
+    sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    const {data}=await sb.auth.getSession();
+    sbUser=data&&data.session?data.session.user:null;
+    sb.auth.onAuthStateChange((ev,session)=>{const u=session?session.user:null;if((u&&u.id)!==(sbUser&&sbUser.id)){sbUser=u;setTimeout(onUserChange,0)}});
+    await onUserChange();
+  }catch(e){console.warn("auth:",e);renderSync()}
+}
+function renderSync(){
+  const el=$("syncBody");if(!el)return;let h="",sum="";
+  if(!window.supabase||!sb){h='<p class="note">Synchronisation indisponible pour le moment (réseau ou fichier manquant).</p>'}
+  else if(!sbUser){sum="Non connecté";h=`<p class="note">Connectez-vous pour partager le budget en temps réel entre plusieurs téléphones. Sans compte, l'application fonctionne normalement sur ce téléphone seulement.</p>
+    <div class="field"><label for="syEmail">E-mail</label><input id="syEmail" class="inp" type="email" autocomplete="email" inputmode="email"></div>
+    <div class="field"><label for="syPw">Mot de passe</label><input id="syPw" class="inp" type="password" autocomplete="current-password"></div>
+    <div class="actions"><button type="button" class="btn-gold" data-sy="login">Se connecter</button><button type="button" class="btn-outline" data-sy="signup">Créer un compte</button></div>`}
+  else if(!acct){sum="Connecté";h=`<p class="note">Connecté : <b>${esc(sbUser.email||"")}</b>. Chargement du compte impossible pour le moment.</p><div class="actions"><button type="button" class="btn-gold btn-sm" data-sy="check">Réessayer</button><button type="button" class="btn-outline btn-sm" data-sy="logout">Se déconnecter</button></div>`}
+  else if(!acct.actif){sum="En attente d'activation";h=`<p class="note"><b>Compte en attente d'activation.</b> Pour activer la synchronisation, payez ${PRIX_COMPTE} (paiement unique) par Wave ${WAVE_NUMERO?"au "+esc(WAVE_NUMERO):"(numéro communiqué par l'administrateur)"}, puis envoyez la référence du paiement ci-dessous.</p>
+    <div class="field"><label for="syRef">Référence ou numéro de transaction Wave</label><input id="syRef" class="inp" value="${esc(acct.reference_wave||"")}"></div>
+    <div class="actions"><button type="button" class="btn-gold btn-sm" data-sy="paid">J'ai payé</button><button type="button" class="btn-outline btn-sm" data-sy="check">Vérifier l'activation</button><button type="button" class="btn-outline btn-sm" data-sy="logout">Se déconnecter</button></div>`}
+  else{const T={ok:"Synchronisé",syncing:"Synchronisation en cours…",pending:"Modifications en attente d'envoi",offline:"Hors connexion : les modifications seront envoyées au retour du réseau",err:"Erreur de synchronisation, nouvel essai à la prochaine modification",off:"Démarrage…"};
+    sum="Actif";h=`<p class="note">Connecté : <b>${esc(sbUser.email||"")}</b></p><p class="note">${T[syncState]||""}</p>
+    <div class="actions"><button type="button" class="btn-gold btn-sm" data-sy="now">Synchroniser maintenant</button><button type="button" class="btn-outline btn-sm" data-sy="logout">Se déconnecter</button></div>
+    <p class="note">Sur l'autre téléphone : ouvrez l'application, puis Réglages › Synchronisation, et connectez-vous avec la même adresse e-mail et le même mot de passe.</p>`}
+  el.innerHTML=h;$("syncSum").textContent=sum;
+  const adm=!!(acct&&acct.administrateur);$("admFold").hidden=!adm;
+  if(adm&&!$("admBody").dataset.loaded)loadAdmin();
+}
+$("syncBody").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-sy]");if(!b||!sb)return;const act=b.dataset.sy;
+  if(act==="login"||act==="signup"){
+    const email=$("syEmail").value.trim().toLowerCase(),pw=$("syPw").value;
+    if(!email||!pw){toast("Saisissez l'e-mail et le mot de passe.");return}
+    b.disabled=true;
+    const r=act==="login"?await sb.auth.signInWithPassword({email,password:pw}):await sb.auth.signUp({email,password:pw});
+    b.disabled=false;
+    if(r.error){toast(frErr(r.error));return}
+    if(act==="signup"&&!r.data.session)toast("Compte créé. Confirmez votre e-mail, puis connectez-vous.");
+  }else if(act==="logout"){await sb.auth.signOut()}
+  else if(act==="now"){syncKeys(SYNC_KEYS);toast("Synchronisation lancée.")}
+  else if(act==="check"){await loadAcct();if(acct&&acct.actif&&!syncOn)await startSync();renderSync();toast(acct&&acct.actif?"Compte activé.":"Pas encore activé.")}
+  else if(act==="paid"){
+    const ref=$("syRef").value.trim();if(!ref){toast("Saisissez la référence du paiement.");return}
+    const {error}=await sb.rpc("envoyer_reference",{ref});toast(error?frErr(error):"Référence envoyée. Activation sous peu.");await loadAcct();renderSync();
+  }
+});
+async function loadAdmin(){
+  const box=$("admBody");box.dataset.loaded="1";
+  const {data,error}=await sb.from("comptes").select("*").order("cree_le",{ascending:false});
+  if(error){box.innerHTML='<p class="note">Liste indisponible.</p>';return}
+  $("admSum").textContent=data.filter(c=>!c.actif).length+" en attente";
+  box.innerHTML=data.map(c=>`<div class="trow"><div class="tinfo"><strong>${esc(c.email||"—")}</strong><span class="note">${c.actif?"✅ Actif":"⏳ En attente"} · Réf. Wave : ${esc(c.reference_wave||"—")} · ${dateFR((c.cree_le||"").slice(0,10))}</span></div>${c.user_id!==sbUser.id?`<button type="button" class="btn-${c.actif?"outline":"gold"} btn-sm" data-adm="${c.actif?"off":"on"}" data-id="${c.user_id}">${c.actif?"Désactiver":"Activer"}</button>`:""}</div>`).join("")||'<p class="note">Aucun compte.</p>';
+}
+$("admFold").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-adm]");if(!b||!sb)return;
+  if(b.dataset.adm==="refresh"){loadAdmin();return}
+  const on=b.dataset.adm==="on";
+  if(!confirm(on?"Activer ce compte ?":"Désactiver ce compte ? Il ne pourra plus synchroniser."))return;
+  const {error}=await sb.from("comptes").update({actif:on,active_le:on?new Date().toISOString():null}).eq("user_id",b.dataset.id);
+  toast(error?frErr(error):on?"Compte activé.":"Compte désactivé.");loadAdmin();
+});
+window.addEventListener("online",()=>{if(syncOn)syncKeys(SYNC_KEYS)});
+window.addEventListener("offline",()=>{if(syncOn)setSync("offline")});
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!sb||!sbUser)return;
+  if(syncOn)syncKeys(SYNC_KEYS);else if(acct&&!acct.actif){await loadAcct();if(acct&&acct.actif){await startSync();renderSync()}}
+});
+
 route();
 if(!profile)openProfile(true);
+authInit();
 </script>
 </body></html>
